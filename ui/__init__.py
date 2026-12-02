@@ -1,1 +1,1 @@
-"""Phase 12 Streamlit frontend."""
+"""Streamlit user interface package."""
