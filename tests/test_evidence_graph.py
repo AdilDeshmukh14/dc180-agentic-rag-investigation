@@ -8,7 +8,7 @@ from retrieval.lexical import load_documents
 class EvidenceGraphTest(unittest.TestCase):
     def test_sender_relationship_has_its_source_document(self) -> None:
         root = Path(__file__).resolve().parents[1]
-        board = EvidenceGraph.from_documents(load_documents(root / "examples" / "phase5_sample.jsonl"))
+        board = EvidenceGraph.from_documents(load_documents(root / "examples" / "sample_corpus.jsonl"))
         sender = stable_id("person", "trader@example.com")
         document = stable_id("document", "sample-001")
 
