@@ -42,7 +42,7 @@ Relationships retain `source_document_ids`, allowing a user to trace an edge bac
 
 ## API, interface, and deployment
 
-FastAPI exposes endpoints for health checks, ingestion, evidence search, investigation, fact-checking, verdict submission, and graph inspection. The Streamlit frontend communicates with the backend over HTTP and does not handle the OpenAI API key.
+FastAPI exposes endpoints for health checks, evidence search, investigation, fact-checking, prediction acknowledgement, and graph inspection. The local-path ingestion endpoint is disabled by default and can be enabled only for a trusted local instance. The Streamlit frontend communicates with the backend over HTTP and does not handle the OpenAI API key.
 
 Render configuration defines separate backend and frontend services. The committed sample corpus supports a reproducible demo without relying on persistent service storage.
 
@@ -52,6 +52,6 @@ The test suite covers API behavior, corpus ingestion, retrieval, investigation a
 
 ## Limitations and next steps
 
-The deployed corpus is small and illustrative. Rule-based policies provide a deterministic fallback but do not offer the flexibility of a language model. The graph relies on email metadata and conservative text patterns. Hybrid scores are not calibrated confidence values, and email records remain unverified. The application also lacks persistent storage for verdicts and investigation history.
+The deployed corpus is small and illustrative. Rule-based policies provide a deterministic fallback but do not offer the flexibility of a language model. The graph relies on email metadata and conservative text patterns. Hybrid scores are not calibrated confidence values, and email records remain unverified. Submitted predictions are acknowledged but not stored or evaluated. The application also lacks persistent storage for verdicts and investigation history.
 
 Possible next steps include evaluating retrieval quality on a larger labelled corpus, adding persistent storage, improving entity extraction, and measuring how reliably the fact-checking step finds contradictory evidence.
