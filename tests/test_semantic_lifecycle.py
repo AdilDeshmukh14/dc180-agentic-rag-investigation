@@ -11,6 +11,7 @@ from api.main import create_app
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CORPUS = ROOT / "examples" / "sample_email_corpus.jsonl"
 
 
 class SemanticLifecycleTest(unittest.TestCase):
@@ -27,7 +28,7 @@ class SemanticLifecycleTest(unittest.TestCase):
 
         fake_module = types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
         with patch.dict(sys.modules, {"fastembed": fake_module}):
-            app = create_app(ROOT / "examples" / "phase5_sample.jsonl")
+            app = create_app(CORPUS)
             backend = app.state.backend
 
             self.assertFalse(backend.semantic.is_loaded)
@@ -54,8 +55,10 @@ class SemanticLifecycleTest(unittest.TestCase):
                 "query": "contract approval", "method": "hybrid", "top_k": 1
             })
             self.assertEqual(response.status_code, 200)
-            self.assertTrue({"document_id", "score", "retrieval_methods", "metadata", "verification"}
-                            <= response.json()["results"][0].keys())
+            self.assertTrue(
+                {"document_id", "score", "retrieval_methods", "metadata", "verification"}
+                <= response.json()["results"][0].keys()
+            )
             self.assertEqual(created_models, 1)
 
 
