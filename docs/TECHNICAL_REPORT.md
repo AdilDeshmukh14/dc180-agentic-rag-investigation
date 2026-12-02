@@ -10,7 +10,7 @@ The system supports human review. It does not automatically establish whether an
 
 `preprocessing/enron_loader.py` reads an extracted Enron `maildir` in deterministic path order. It parses RFC 822 messages, extracts plain-text content, preserves selected headers, normalizes whitespace, and writes canonical JSONL records.
 
-Each record contains a stable document ID, source path, email metadata, body text, searchable text, and a verification status. Records are marked `unverified` because corpus content is not independently verified. A small sample corpus is committed for local and deployed demonstrations.
+Each record contains a stable document ID, source path, email metadata, body text, searchable text, and a verification status. Records are marked `unverified` because corpus content is not independently verified. A small synthetic email corpus is committed for local and deployed demonstrations; it is illustrative and is not presented as original Enron correspondence. The loader and integration test can also process records from the public Enron dataset.
 
 ## Retrieval
 
