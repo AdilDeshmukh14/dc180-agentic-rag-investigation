@@ -111,12 +111,12 @@ The graph currently extracts relationships from email headers, subject lines, an
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /health` | Service and corpus status |
-| `POST /ingest` | Convert a local maildir into JSONL and reload the corpus |
+| `POST /ingest` | Convert a local maildir into JSONL (disabled unless explicitly enabled) |
 | `POST /search_evidence` | Lexical, semantic, or hybrid search |
 | `POST /interrogate` | Search for evidence related to a question |
 | `POST /investigate` | Run the bounded Investigator |
 | `POST /fact_check` | Run the independent Fact-Checker |
-| `POST /submit_verdict` | Record a user's prediction without automatically grading it |
+| `POST /submit_verdict` | Acknowledge a prediction; it is not stored or evaluated |
 | `GET /graph/{node_id}` | Inspect traceable graph relationships |
 
 ## Run locally
@@ -128,6 +128,8 @@ Install dependencies:
 ```bash
 python -m pip install -r requirements.txt
 ```
+
+Local corpus ingestion is disabled by default. If you are running the API on a trusted local machine and need the `/ingest` endpoint, set `ALLOW_LOCAL_INGEST=true` before starting the backend. Do not enable it on a public deployment.
 
 Start the API:
 
@@ -185,7 +187,7 @@ Tests cover API routes, ingestion, retrieval, investigation, citation grounding,
 - The rule-based policies are fallbacks, not substitutes for nuanced reasoning.
 - Hybrid scores are query-relative ranking values and are not calibrated confidence.
 - The graph uses conservative pattern and metadata extraction.
-- The application currently has no persistent database for verdicts or long-term investigation history.
+- Submitted predictions are acknowledged for the current request but are not stored or evaluated. The application has no persistent database for verdicts or long-term investigation history.
 - The optional OpenAI policy requires a valid backend-side API key.
 
 See [the technical report](docs/TECHNICAL_REPORT.md) for a more detailed description.
