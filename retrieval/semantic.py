@@ -1,4 +1,4 @@
-"""Semantic retrieval for Phase 4 JSONL documents using sentence embeddings."""
+"""Semantic retrieval for email JSONL documents using sentence embeddings."""
 
 from __future__ import annotations
 
@@ -84,8 +84,8 @@ def format_result(result: SearchResult) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Search Phase 4 JSONL with sentence-embedding semantic retrieval.")
-    parser.add_argument("--corpus", type=Path, required=True, help="Phase 4 JSONL corpus file.")
+    parser = argparse.ArgumentParser(description="Search email JSONL with sentence-embedding semantic retrieval.")
+    parser.add_argument("--corpus", type=Path, required=True, help="email JSONL corpus file.")
     parser.add_argument("--query", action="append", required=True, help="Search query; repeat for multiple queries.")
     parser.add_argument("--top-k", type=int, default=5, help="Number of results per query (default: 5).")
     parser.add_argument("--model", default=DEFAULT_MODEL, help=f"FastEmbed model (default: {DEFAULT_MODEL}).")
