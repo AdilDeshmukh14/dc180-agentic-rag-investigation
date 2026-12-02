@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import unittest
 
 from fastapi.testclient import TestClient
@@ -40,7 +41,8 @@ class ApiTest(unittest.TestCase):
             raw.mkdir(parents=True)
             (raw / "1.txt").write_text("From: a@example.com\nTo: b@example.com\nSubject: Audit signal\n\nThe audit signal is ready.", encoding="utf-8")
             output = root / "processed.jsonl"
-            ingest = client.post("/ingest", json={"input_dir": str(root / "maildir"), "output_file": str(output), "max_documents": 1})
+            with unittest.mock.patch.dict(os.environ, {"ALLOW_LOCAL_INGEST": "true"}):
+                ingest = client.post("/ingest", json={"input_dir": str(root / "maildir"), "output_file": str(output), "max_documents": 1})
             self.assertEqual(ingest.status_code, 200)
             self.assertEqual(client.get("/health").json()["documents"], 1)
             self.assertEqual(client.post("/search_evidence", json={"query": "audit signal"}).status_code, 200)
