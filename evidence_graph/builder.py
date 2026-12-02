@@ -1,4 +1,4 @@
-"""Build a deterministic, source-traceable NetworkX graph from Phase 4 JSONL."""
+"""Build a deterministic, source-traceable NetworkX graph from email JSONL."""
 from __future__ import annotations
 
 import argparse
