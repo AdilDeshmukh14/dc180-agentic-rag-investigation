@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: dc180-api
+    name: evidence-investigation-api
     runtime: python
     buildCommand: python -m pip install -r requirements.txt
     startCommand: python -m uvicorn api.main:app --host 0.0.0.0 --port $PORT
@@ -13,7 +13,7 @@ services:
         value: gpt-5-mini
 
   - type: web
-    name: dc180-ui
+    name: evidence-investigation-ui
     runtime: python
     buildCommand: python -m pip install -r requirements.txt
     startCommand: python -m streamlit run ui/app.py --server.address 0.0.0.0 --server.port $PORT

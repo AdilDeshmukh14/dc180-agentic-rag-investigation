@@ -1,175 +1,191 @@
-# Solve the Case — Evidence-First Agentic RAG Investigation
+# Evidence Investigator
 
-An interactive system for investigating a bounded corpus of Enron emails. It combines lexical and semantic retrieval with a bounded Investigator workflow, an independent Fact-Checker, and a traceable evidence graph.
+An interactive, evidence-first application for investigating a bounded collection of Enron emails. It combines lexical and semantic retrieval with a multi-step investigation workflow, a separate fact-checking pass, and a traceable evidence graph.
 
-**Live demo:** [Streamlit UI](https://dc180-agentic-rag-investigation-ui.onrender.com) · [FastAPI health endpoint](https://dc180-agentic-rag-investigation.onrender.com/health)
+The system helps a person examine records and challenge a hypothesis. It does not treat retrieved emails or model-generated explanations as verified facts.
 
-## Problem
+## What it does
 
-Investigative questions are easy to answer confidently and hard to answer responsibly. This project treats email records as evidence rather than truth: claims are linked to retrieved document IDs, and source records remain marked as unverified unless an external process verifies them.
+- Converts RFC 822 email files into a consistent JSONL corpus.
+- Searches the corpus with TF-IDF, sentence embeddings, or a weighted hybrid retriever.
+- Runs an Investigator that can reformulate a query when the available evidence is insufficient.
+- Runs a separate Fact-Checker using fresh searches for contradictions, timeline changes, and alternative explanations.
+- Validates citation IDs against retrieved records and accepts grounded claims only when they are verbatim excerpts.
+- Builds a NetworkX graph whose relationships retain the IDs of their source documents.
+- Exposes the workflow through FastAPI and Streamlit.
 
-## What the system does
+## Project structure
 
-- Loads Enron-style RFC 822 emails into a consistent JSONL format.
-- Retrieves evidence using TF-IDF, semantic embeddings, or a weighted hybrid of both.
-- Runs a bounded Investigator loop that gathers evidence, forms a theory, checks whether the evidence is sufficient, and reformulates its search when needed.
-- Runs a separate Fact-Checker that searches for contradictions, timeline changes, and alternative explanations using fresh retrieval queries.
-- Builds an inspectable NetworkX evidence graph whose evidence-derived edges retain source document IDs.
-- Exposes the workflow through a FastAPI backend and a Streamlit interface.
+```text
+api/                 FastAPI routes and application setup
+preprocessing/       Email parsing and JSONL corpus creation
+retrieval/            TF-IDF, semantic, and hybrid search
+investigation/        Bounded investigation loop and reasoning policies
+fact_checking/        Independent adversarial fact-checking
+evidence_graph/       Traceable NetworkX evidence graph
+ui/                   Streamlit frontend and HTTP client
+tests/                Unit and integration tests
+examples/             Sample corpus and example output
+docs/                 Technical report
+```
 
 ## Architecture
 
 ```text
-Enron maildir / sample JSONL
-        |
-        v
-Preprocessor ---> canonical JSONL ---> lexical TF-IDF retriever
-                                ----> FastEmbed semantic retriever
-                                             |
-                                             v
-                                    hybrid evidence retrieval
-                                      |                 |
-                                      v                 v
-                                  Investigator     Fact-Checker
-                                  (bounded loop)  (fresh searches)
-                                      |                 |
-                                      +---- FastAPI ----+
-                                             |
-                                        Streamlit UI
+Email files
+    |
+    v
+Preprocessing ------> JSONL corpus
+                          |
+             +------------+------------+
+             |                         |
+             v                         v
+        TF-IDF search             Embedding search
+             |                         |
+             +------------+------------+
+                          |
+                    Hybrid retrieval
+                          |
+                 +--------+--------+
+                 |                 |
+                 v                 v
+            Investigator      Fact-Checker
+                 |                 ^
+                 +------ report --+
+                          |
+                 Citation validation
+                          |
+                    FastAPI API
+                          |
+                    Streamlit UI
 
-JSONL documents ---> NetworkX evidence graph ---> graph inspection
+JSONL corpus ------> NetworkX evidence graph
 ```
 
-The graph is an inspection layer, not a retrieval index. Retrieval, retry enforcement, score calculation, graph construction, and citation validation are handled in Python; language-model reasoning is optional.
-
-## Data and preprocessing
-
-The project supports the public CMU/CALO Enron Email Dataset format: an extracted `maildir` where each file is an RFC 822 email. `preprocessing/enron_loader.py` walks files in deterministic path order, can filter by path, extracts `text/plain` content, normalizes whitespace, preserves selected headers, and writes one JSON object per line.
-
-Each processed document contains a stable `document_id`, source path, sender/recipient/date metadata, cleaned body, searchable text, and an `unverified` verification status. For raw maildir records, the ID is derived from the relative source path. A small committed sample corpus at `examples/sample_enron_emails.jsonl` makes local runs and the deployed demo reproducible. The integration tests also exercise the pipeline against a public Enron dataset endpoint when network access is available.
-
-```powershell
-python -m preprocessing.enron_loader `
-  --input-dir C:\data\maildir `
-  --include-path allen-p `
-  --output-file data\processed\enron_emails.jsonl `
-  --max-documents 200
-```
+The graph is an inspection layer, not a retrieval index. Retrieval, retry limits, score calculation, graph construction, and citation checks are handled in Python. A reasoning policy can propose a theory and follow-up query, but it does not control those safeguards.
 
 ## Retrieval
 
-### Lexical
+**Lexical search** uses TF-IDF cosine similarity and works well when query terms overlap with the email text.
 
-`retrieval/lexical.py` implements TF-IDF cosine similarity. It works well when the query shares terms with the source evidence; log-scaled term frequency prevents repeated words from dominating a result.
+**Semantic search** uses FastEmbed with `sentence-transformers/all-MiniLM-L6-v2`. Embeddings are L2-normalized, so their dot product is cosine similarity. The model is loaded only when semantic search is requested and is shared by the API's semantic and hybrid retrievers.
 
-### Semantic
-
-`retrieval/semantic.py` uses FastEmbed's ONNX implementation of `sentence-transformers/all-MiniLM-L6-v2`. Document and query vectors are L2-normalized, so their dot product is cosine similarity. The model is loaded lazily on the first semantic or hybrid request and shared by the API.
-
-### Hybrid
-
-`retrieval/hybrid.py` runs both retrievers, min-max normalizes their scores per query, and combines them:
+**Hybrid search** min-max normalizes the two result-score sets for each query and combines them:
 
 ```text
-hybrid = lexical_weight * normalized_lexical
-       + (1 - lexical_weight) * normalized_semantic
+score = lexical_weight * normalized_lexical
+      + (1 - lexical_weight) * normalized_semantic
 ```
 
-The default lexical weight is `0.5`. These scores are ranking signals, not probabilities or measures of factual confidence.
+The default lexical weight is `0.5`. These values are ranking scores, not probabilities or measures of factual confidence.
 
-## Investigation and grounding
+## Investigation and fact-checking
 
-The Investigator retrieves evidence, asks a reasoning policy to assess it and propose a theory or next query, validates cited IDs against the retrieved documents, and retries until the evidence is sufficient or the retry limit is reached. Each attempt is retained in a Pydantic `InvestigationState` for inspection. A claim is retained as grounded only when it is a verbatim excerpt of cited evidence.
+The Investigator follows a bounded loop:
+
+1. Retrieve relevant records.
+2. Ask the selected reasoning policy for a theory and sufficiency assessment.
+3. Validate the theory's cited document IDs.
+4. Keep a claim only if it is a verbatim excerpt from cited evidence.
+5. If evidence is insufficient, try a reformulated query until the retry limit is reached.
+
+Each attempt is stored in an `InvestigationState`, making the queries, evidence, theory, and assessment inspectable.
+
+The Fact-Checker is a separate step. It creates new searches focused on contradiction, timeline changes, and alternative explanations. Its citations are checked against the evidence returned by those fresh searches rather than simply reusing the Investigator's citations.
 
 Two reasoning policies are available:
 
-- **Offline rule policy:** deterministic fallback used by the deployed demo, so the basic workflow works without an API key.
-- **OpenAI policy:** optional structured Responses API output. Python still controls retrieval, retry limits, and grounding validation.
+- **Rule-based policy:** a deterministic fallback for local demonstrations and tests.
+- **OpenAI policy:** optional structured output through the Responses API. The API key is read by the backend only.
 
-The Fact-Checker is a separate stage. It derives contradiction, timeline, and alternative-explanation queries from the Investigator report, retrieves new hybrid evidence, and validates its citations against that fresh evidence. It does not simply repeat the Investigator's original sources.
+## Evidence handling
 
-## Evidence graph
+Email content is marked `unverified` by default. A retrieved record is evidence from the corpus, not proof that its contents are true.
 
-`evidence_graph/builder.py` constructs a deterministic NetworkX `MultiDiGraph`. Nodes represent documents, email-address people, domains/organizations, subject-derived events, and conservatively recognized corpus objects. Edges represent sender/recipient/CC, document-event, and document-entity relationships. Each edge stores `source_document_ids` so a relationship can be traced back to its source records.
+The Investigator checks that cited IDs belong to the retrieved evidence and that accepted claims appear verbatim in the cited excerpts. The evidence graph is a NetworkX `MultiDiGraph`; its edges retain `source_document_ids` so a relationship can be traced back to the email records that produced it.
 
-## API and interface
+The graph currently extracts relationships from email headers, subject lines, and a small set of conservative text patterns. It is not a general-purpose entity extraction system.
 
-FastAPI exposes the core workflow through Pydantic request and response models.
+## API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /health` | Service and corpus status |
-| `POST /ingest` | Convert a local maildir to JSONL and reload the index |
-| `POST /search_evidence` | Lexical, semantic, or hybrid evidence search |
-| `POST /interrogate` | Evidence search through the interrogation interface |
-| `POST /investigate` | Bounded Investigator workflow |
-| `POST /fact_check` | Fresh-evidence Fact-Checker workflow |
-| `POST /submit_verdict` | Record a user prediction as `not_evaluated` |
+| `POST /ingest` | Convert a local maildir into JSONL and reload the corpus |
+| `POST /search_evidence` | Lexical, semantic, or hybrid search |
+| `POST /interrogate` | Search for evidence related to a question |
+| `POST /investigate` | Run the bounded Investigator |
+| `POST /fact_check` | Run the independent Fact-Checker |
+| `POST /submit_verdict` | Record a user's prediction without automatically grading it |
 | `GET /graph/{node_id}` | Inspect traceable graph relationships |
 
-The Streamlit app is a frontend-only HTTP client. It provides evidence search, investigation, fact-checking, graph inspection, and verdict submission. It does not access or display `OPENAI_API_KEY`.
+## Run locally
 
-## Local setup
+Requires Python `3.12.12` (see `.python-version`).
 
-Requires Python `3.12.12` (pinned in `.python-version`).
+Install dependencies:
 
-```powershell
+```bash
 python -m pip install -r requirements.txt
+```
 
-# Terminal 1: API
+Start the API:
+
+```bash
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
 
-# Terminal 2: UI
+In a second terminal, start the interface:
+
+```bash
 python -m streamlit run ui/app.py
 ```
 
-Open Streamlit's local URL and use the sidebar connection check. The UI defaults to the offline rule policy. To enable the optional OpenAI policy, configure the key only in the backend environment:
+The UI defaults to the rule-based policy. To use the optional OpenAI policy, set the key in the backend environment:
 
-```powershell
-$env:OPENAI_API_KEY = "..."
-$env:OPENAI_MODEL = "gpt-5-mini"  # optional
+```bash
+export OPENAI_API_KEY="your-key"
+export OPENAI_MODEL="gpt-5-mini"
 ```
 
-| Variable | Used by | Default | Purpose |
-| --- | --- | --- | --- |
-| `EVIDENCE_CORPUS` | API | `examples/sample_enron_emails.jsonl` | JSONL corpus path |
-| `API_BASE_URL` | UI | `http://127.0.0.1:8000` | FastAPI base URL |
-| `OPENAI_API_KEY` | API only | unset | Optional OpenAI reasoning and fact-check policy |
-| `OPENAI_MODEL` | API only | `gpt-5-mini` | Optional model selection |
+On PowerShell, use `$env:OPENAI_API_KEY` and `$env:OPENAI_MODEL` instead.
 
-## Deployment
+## Corpus
 
-`render.yaml` defines separate Render web services for FastAPI and Streamlit. Set the UI service's `API_BASE_URL` to the public API URL. The committed sample corpus is used for the deployed demo because free-service disk is ephemeral; `/ingest` is primarily intended for local development.
+The repository includes a small sample corpus at `examples/sample_enron_emails.jsonl` so the application can run without downloading the full dataset.
 
-FastEmbed/ONNX keeps the semantic retrieval runtime lighter than the previous PyTorch/SentenceTransformers setup. A first semantic request may still download and load the ONNX model on a fresh instance.
+To process an extracted Enron maildir:
+
+```bash
+python -m preprocessing.enron_loader \
+  --input-dir /path/to/maildir \
+  --output-file data/processed/enron_emails.jsonl \
+  --max-documents 200
+```
+
+The loader preserves selected email headers, extracts plain-text bodies, assigns stable document IDs, and marks records as unverified. The integration test also exercises the pipeline with a small public Enron dataset sample when network access is available.
 
 ## Tests
 
 Run the test suite with:
 
-```powershell
+```bash
 python -m unittest discover -s tests -v
 ```
 
-The tests cover API health/search/ingestion/verdict flow, Investigator and Fact-Checker behavior, graph traceability, citation-status propagation, the public-Enron pipeline (skipped only when the external dataset is unreachable), lazy shared semantic-model loading, and the Streamlit HTTP client.
+Tests cover API routes, ingestion, retrieval, investigation, citation grounding, fact-checking, graph traceability, semantic-model loading, and the Streamlit HTTP client. The public-dataset integration test is skipped when the external dataset cannot be reached.
 
-## Design choices and limitations
+## Deployment
 
-- The Fact-Checker uses fresh adversarial retrieval rather than relying only on self-critique.
-- Python validates citations and verbatim claim support.
-- Evidence status such as `unverified` and `misleading` is propagated rather than silently treated as fact.
-- The graph retains source document IDs on relationships.
-- The retry loop is bounded and its intermediate state is inspectable.
-- The deployed corpus is deliberately small and illustrative; it does not establish real-world ground truth.
-- Offline policies are deterministic fallbacks, not substitutes for nuanced LLM reasoning.
-- Min-max-normalized hybrid scores are query-relative ranking values, not calibrated confidence.
-- Graph extraction uses conservative pattern and metadata rules.
-- There is no persistent database or long-term verdict storage; Render disk is ephemeral.
+`render.yaml` defines separate web services for the FastAPI backend and Streamlit frontend. The frontend connects to the backend through `API_BASE_URL`. The sample corpus is used for the deployed demo because free-service disks may be ephemeral.
 
-## AI tools
+## Limitations
 
-OpenAI Codex was used as a coding assistant during implementation, debugging, test support, and documentation. The architecture, evidence constraints, and final behavior should be understood from the code and tests; AI assistance does not replace being able to explain the implementation.
- 
-## Technical report
+- The committed corpus is small and illustrative; it is not a ground-truth benchmark.
+- The rule-based policies are fallbacks, not substitutes for nuanced reasoning.
+- Hybrid scores are query-relative ranking values and are not calibrated confidence.
+- The graph uses conservative pattern and metadata extraction.
+- The application currently has no persistent database for verdicts or long-term investigation history.
+- The optional OpenAI policy requires a valid backend-side API key.
 
-See [the technical report](docs/TECHNICAL_REPORT.md) for a more detailed description of the system.
+See [the technical report](docs/TECHNICAL_REPORT.md) for a more detailed description.

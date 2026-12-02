@@ -63,7 +63,7 @@ def normalized_date(value: str | None) -> str | None:
 
 
 def parse_email(path: Path, input_dir: Path) -> dict[str, object] | None:
-    """Parse one email file into the canonical Phase 4 document shape."""
+    """Parse one email file into the canonical email document format."""
     try:
         raw_bytes = path.read_bytes()
         message = BytesParser(policy=policy.default).parsebytes(raw_bytes)

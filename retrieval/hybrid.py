@@ -1,4 +1,4 @@
-"""Transparent Phase 7 hybrid retrieval over the existing lexical and semantic modules."""
+"""Transparent hybrid retrieval over the existing lexical and semantic modules."""
 
 from __future__ import annotations
 
@@ -101,8 +101,8 @@ def format_result(result: HybridResult) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Search Phase 4 JSONL with transparent hybrid retrieval.")
-    parser.add_argument("--corpus", type=Path, required=True, help="Phase 4 JSONL corpus file.")
+    parser = argparse.ArgumentParser(description="Search email JSONL with transparent hybrid retrieval.")
+    parser.add_argument("--corpus", type=Path, required=True, help="email JSONL corpus file.")
     parser.add_argument("--query", action="append", required=True, help="Search query; repeat for multiple queries.")
     parser.add_argument("--top-k", type=int, default=5, help="Number of results per query (default: 5).")
     parser.add_argument("--lexical-weight", type=float, default=0.5, help="TF-IDF weight from 0 to 1 (default: 0.5).")
