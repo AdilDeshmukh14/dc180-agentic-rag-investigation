@@ -126,7 +126,7 @@ class Backend:
 
 
 def create_app(corpus_path: Path | str | None = None) -> FastAPI:
-    path = Path(corpus_path or os.environ.get("EVIDENCE_CORPUS", "examples/sample_enron_emails.jsonl"))
+    path = Path(corpus_path or os.environ.get("EVIDENCE_CORPUS", "examples/sample_email_corpus.jsonl"))
     backend = Backend(path)
     app = FastAPI(title="Agentic RAG Investigation API", version="0.1.0")
     app.state.backend = backend
