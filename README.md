@@ -152,7 +152,7 @@ On PowerShell, use `$env:OPENAI_API_KEY` and `$env:OPENAI_MODEL` instead.
 
 ## Corpus
 
-The repository includes a small sample corpus at `examples/sample_enron_emails.jsonl` so the application can run without downloading the full dataset.
+The repository includes a small illustrative email corpus at `examples/sample_email_corpus.jsonl` so the application can run without downloading external data. These four records are synthetic examples for the demo, not original Enron emails. The loader and integration test can also process records from the public Enron email dataset.
 
 To process an extracted Enron maildir:
 
