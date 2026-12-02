@@ -57,10 +57,10 @@ with st.sidebar:
             st.success(f"Connected · {health['documents']} documents")
 
 case_tab, search_tab, investigation_tab, fact_tab, graph_tab, verdict_tab = st.tabs(
-    ["Case / Candidate Interrogation", "Evidence Search", "Investigation", "Fact-Checker", "Investigation Graph", "Final Verdict"]
+    ["Question / Evidence Search", "Evidence Search", "Investigation", "Fact-Checker", "Investigation Graph", "Final Verdict"]
 )
 with case_tab:
-    question = st.text_area("Candidate question", placeholder="What evidence exists about the energy-trade approval?")
+    question = st.text_area("Question to investigate", placeholder="What evidence exists about the energy-trade approval?")
     if st.button("Interrogate evidence", type="primary", disabled=not question):
         response = call_api(base_url, "POST", "/interrogate", {"query": question, "method": "hybrid", "top_k": 5})
         if response: st.session_state["interrogation"] = response
