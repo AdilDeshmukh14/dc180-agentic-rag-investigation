@@ -137,6 +137,11 @@ def create_app(corpus_path: Path | str | None = None) -> FastAPI:
 
     @app.post("/ingest", response_model=IngestResponse)
     def ingest(request: IngestRequest) -> IngestResponse:
+        if os.environ.get("ALLOW_LOCAL_INGEST", "").lower() not in {"1", "true", "yes"}:
+            raise HTTPException(
+                status_code=403,
+                detail="Local ingestion is disabled. Enable ALLOW_LOCAL_INGEST only on a trusted local instance.",
+            )
         count = build_corpus(request.input_dir, request.output_file, request.max_documents, request.include_path)
         backend.reload(request.output_file)
         return IngestResponse(documents_written=count, corpus_path=str(request.output_file))
@@ -168,7 +173,7 @@ def create_app(corpus_path: Path | str | None = None) -> FastAPI:
     @app.post("/submit_verdict", response_model=VerdictResponse)
     def submit_verdict(request: VerdictRequest) -> VerdictResponse:
         return VerdictResponse(received=True, evaluation_status="not_evaluated",
-            message="Prediction recorded; it has not been automatically judged correct.", prediction=request.prediction)
+            message="Prediction received for this request; it is not stored or evaluated.", prediction=request.prediction)
 
     @app.get("/graph/{node_id}")
     def graph_neighbors(node_id: str) -> dict[str, object]:
