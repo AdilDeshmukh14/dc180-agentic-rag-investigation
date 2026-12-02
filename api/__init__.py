@@ -1,1 +1,1 @@
-"""Phase 11 FastAPI backend."""
+"""API package."""
