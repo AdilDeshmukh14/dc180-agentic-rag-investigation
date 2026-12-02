@@ -7,7 +7,7 @@ from api.main import create_app
 
 
 ROOT = Path(__file__).resolve().parents[1]
-client = TestClient(create_app(ROOT / "examples" / "phase5_sample.jsonl"))
+client = TestClient(create_app(ROOT / "examples" / "sample_enron_emails.jsonl"))
 
 
 class ApiTest(unittest.TestCase):
@@ -19,7 +19,7 @@ class ApiTest(unittest.TestCase):
 
 
     def test_investigate_fact_check_and_graph(self) -> None:
-        isolated = TestClient(create_app(ROOT / "examples" / "phase5_sample.jsonl"))
+        isolated = TestClient(create_app(ROOT / "examples" / "sample_enron_emails.jsonl"))
         investigation = isolated.post("/investigate", json={
             "question": "attorney clearance before transaction", "policy": "rule", "evidence_limit": 1
         })

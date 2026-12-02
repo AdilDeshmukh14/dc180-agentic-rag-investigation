@@ -6,7 +6,7 @@ services:
     startCommand: python -m uvicorn api.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: EVIDENCE_CORPUS
-        value: examples/phase5_sample.jsonl
+        value: examples/sample_enron_emails.jsonl
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL

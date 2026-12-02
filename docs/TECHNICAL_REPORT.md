@@ -1,4 +1,4 @@
-# Technical Report — Solve the Case: Agentic RAG Investigation
+# Technical Report — Evidence-First Agentic RAG Investigation
 
 ## Objective
 
