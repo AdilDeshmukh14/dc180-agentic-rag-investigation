@@ -111,13 +111,13 @@ with graph_tab:
         st.caption("Every relationship lists the source document IDs that support it.")
 
 with verdict_tab:
-    st.info("Record your own prediction before the consolidated result is revealed.")
+    st.info("Enter your prediction before viewing the investigation results. It is not stored or evaluated.")
     verdict, rationale = st.text_area("Your verdict / prediction"), st.text_area("Optional rationale")
     if st.button("Submit my verdict", type="primary", disabled=not verdict):
         response = call_api(base_url, "POST", "/submit_verdict", {"prediction": verdict, "rationale": rationale})
         if response: st.session_state["verdict_submitted"] = response
     if "verdict_submitted" in st.session_state:
-        st.success("Your prediction was recorded separately and has not been automatically judged correct.")
+        st.success("Your prediction was received for this session, but it has not been stored or evaluated.")
         if "investigation_report" in st.session_state:
             st.subheader("Investigator result"); st.json(st.session_state["investigation_report"])
         if "fact_check_report" in st.session_state:
