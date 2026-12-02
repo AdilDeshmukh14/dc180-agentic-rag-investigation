@@ -86,7 +86,7 @@ def load_documents(corpus_file: Path) -> list[dict[str, object]]:
                 continue
             document = json.loads(line)
             if not isinstance(document, dict) or not isinstance(document.get("text"), str):
-                raise ValueError(f"Invalid Phase 4 document at line {line_number}: expected an object with text.")
+                raise ValueError(f"Invalid corpus record at line {line_number}: expected an object with text.")
             documents.append(document)
     return documents
 
