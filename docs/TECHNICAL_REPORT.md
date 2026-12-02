@@ -1,49 +1,57 @@
-# Technical Report — Evidence-First Agentic RAG Investigation
+# Technical Report: Evidence Investigator
 
 ## Objective
 
-This project is an interactive, evidence-first RAG application for investigating a bounded set of Enron emails. The objective is not to decide ground truth automatically. Instead, it helps a user retrieve source records, form a cautious theory, challenge that theory, inspect relationships, and record an independent verdict with traceable document IDs.
+Evidence Investigator is an interactive application for examining a bounded collection of Enron emails. It combines document retrieval, a bounded investigation loop, a separate fact-checking pass, and a traceable evidence graph.
 
-## System architecture and data
+The system supports human review. It does not automatically establish whether an email is true or whether a hypothesis is correct.
 
-The pipeline begins with `preprocessing/enron_loader.py`, which reads an extracted Enron `maildir` in deterministic order and writes canonical JSONL. Each record includes a stable document ID, source path, selected headers, cleaned text/plain body, searchable text, and an `unverified` status. The repository commits a four-email schema-compatible sample corpus for reproducible local and deployed demonstrations; the preprocessing and integration tests also support public Enron-formatted records.
+## Data preparation
 
-The FastAPI backend builds an in-memory lexical retriever, one shared semantic retriever, a hybrid retriever, and a NetworkX evidence graph from the JSONL corpus. Streamlit is a separate HTTP client; it does not duplicate retrieval or agent behavior.
+`preprocessing/enron_loader.py` reads an extracted Enron `maildir` in deterministic path order. It parses RFC 822 messages, extracts plain-text content, preserves selected headers, normalizes whitespace, and writes canonical JSONL records.
 
-## Retrieval pipeline
+Each record contains a stable document ID, source path, email metadata, body text, searchable text, and a verification status. Records are marked `unverified` because corpus content is not independently verified. A small sample corpus is committed for local and deployed demonstrations.
 
-Lexical retrieval uses an in-memory TF-IDF cosine scorer. It is reliable for direct term overlap, such as “contract approval.” Semantic retrieval uses FastEmbed's ONNX version of `sentence-transformers/all-MiniLM-L6-v2`; vectors are L2-normalized and ranked by dot product, which equals cosine similarity after normalization. The model is lazy-loaded under a lock and shared between direct semantic and hybrid use, so `/health` avoids loading it.
+## Retrieval
 
-Hybrid retrieval runs both retrievers, min-max normalizes their per-query scores, and combines them as:
+Lexical retrieval uses an in-memory TF-IDF cosine scorer. Semantic retrieval uses FastEmbed with `sentence-transformers/all-MiniLM-L6-v2`; vectors are L2-normalized and ranked by dot product. The embedding model is loaded lazily and shared by semantic and hybrid search.
 
-`hybrid = lexical_weight × normalized_lexical + (1 - lexical_weight) × normalized_semantic`
+Hybrid retrieval min-max normalizes each retriever's scores for a query and combines them using a configurable lexical weight:
 
-The default weight is 0.5. These are ranking scores, not probabilities or factual confidence.
+`hybrid = lexical_weight * normalized_lexical + (1 - lexical_weight) * normalized_semantic`
 
-## Investigator and Fact-Checker
+These scores are ranking signals rather than probabilities or factual confidence.
 
-The Investigator is a bounded loop: retrieve evidence, ask a reasoning policy for a theory and sufficiency assessment, validate citations, and retry with a reformulated query when evidence is insufficient. Pydantic models record each attempt, query, evidence set, theory, and assessment. Python enforces the retry limit and rejects theory IDs absent from retrieved evidence. It also retains a claim only when the claim is a verbatim excerpt from cited evidence.
+## Investigator
 
-The deployed default is an offline rule policy, allowing a no-key demo. It assesses top lexical/semantic scores and adds targeted query hints. An optional OpenAI policy uses structured output, but Python keeps retrieval and grounding control.
+The Investigator runs a bounded loop: retrieve evidence, obtain a theory and sufficiency assessment from a reasoning policy, validate cited document IDs, and retry with a reformulated query when evidence is insufficient.
 
-The Fact-Checker is separate from the Investigator. It creates fresh contradiction, timeline, and alternative-explanation queries from the investigation report, retrieves new hybrid evidence, and validates every returned citation against that fresh evidence. This separation prevents the checker from merely repeating the Investigator's evidence.
+Pydantic models preserve each attempt, including its query, evidence, theory, and assessment. Python enforces the retry limit and rejects citations that do not belong to the retrieved evidence. A proposed claim is retained only when it is a verbatim excerpt from a cited evidence excerpt.
 
-## Grounding, graph, and user interaction
+A deterministic rule-based policy is available for local demonstrations and tests. An optional OpenAI policy uses structured Responses API output. Retrieval, retry limits, and citation checks remain under Python control.
 
-Grounding is central to the design. The system exposes source document IDs, validates Investigator citations against retrieved evidence, requires verbatim claim support, and carries `unverified` or `misleading` document status into grounded claims. It therefore does not silently upgrade email text into verified fact.
+## Fact-Checker
 
-The NetworkX `MultiDiGraph` is an inspection layer. It contains documents, email-address people, domains/organizations, subject-derived events, and conservatively recognized objects. Relationships such as sender-to-document, recipient-to-document, document-to-event, and document-to-transaction retain `source_document_ids` for traceability.
+The Fact-Checker is separate from the Investigator. It generates fresh searches for contradiction, timeline changes, and alternative explanations, retrieves new evidence, and checks returned document IDs against that evidence. This gives the system a distinct challenge step rather than asking the Investigator to simply repeat its own conclusion.
 
-The Streamlit UI supports candidate interrogation, evidence search, investigation, independent fact-checking, graph inspection, and a final verdict. A user must submit a prediction before the consolidated Investigator and Fact-Checker reports are revealed; the API returns it as `not_evaluated` rather than claiming correctness.
+## Evidence graph
 
-## Deployment, testing, and tradeoffs
+The NetworkX `MultiDiGraph` is an inspection layer. It represents documents, email-address entities, email domains, subject-derived events, and a limited set of conservatively detected objects and organizations.
 
-Render deploys FastAPI and Streamlit as two web services. `API_BASE_URL` connects the UI to the backend, and the committed sample corpus avoids dependence on ephemeral service storage. FastEmbed/ONNX replaced the prior PyTorch runtime to make semantic retrieval viable on Render's free memory tier.
+Relationships retain `source_document_ids`, allowing a user to trace an edge back to the records that support it. The graph is not used as a retrieval index.
 
-The complete test suite covers API flow, ingestion, retrieval, investigation, fact-checking, graph traceability, citation-status propagation, lazy shared semantic loading, UI HTTP calls, and a public Enron integration path when the external dataset is reachable. The live deployed UI and all major endpoints were also QA-tested.
+## API, interface, and deployment
 
-Key tradeoffs are intentional: the deployed corpus is small, the offline policies are deterministic rather than deeply semantic, graph extraction is conservative, and neither retrieval scores nor email records are treated as proof. Future work could add a larger curated corpus, persistence, better offline reasoning, and evaluation data without weakening the current evidence constraints.
+FastAPI exposes endpoints for health checks, ingestion, evidence search, investigation, fact-checking, verdict submission, and graph inspection. The Streamlit frontend communicates with the backend over HTTP and does not handle the OpenAI API key.
 
-## Bonus features and AI tools
+Render configuration defines separate backend and frontend services. The committed sample corpus supports a reproducible demo without relying on persistent service storage.
 
-Implemented quality features include fresh adversarial retrieval, Python citation validation, unverified/misleading evidence propagation, a traceable evidence graph, bounded retries, lazy shared ONNX embeddings, and separate user-verdict recording. OpenAI Codex was used as an AI coding assistant for iterative development, debugging, tests, and documentation; the final implementation and QA were checked against the repository behavior.
+## Testing
+
+The test suite covers API behavior, corpus ingestion, retrieval, investigation and fact-checking flow, citation-status propagation, graph traceability, lazy shared semantic-model initialization, and the Streamlit HTTP client. A public Enron dataset integration test is conditional on network availability.
+
+## Limitations and next steps
+
+The deployed corpus is small and illustrative. Rule-based policies provide a deterministic fallback but do not offer the flexibility of a language model. The graph relies on email metadata and conservative text patterns. Hybrid scores are not calibrated confidence values, and email records remain unverified. The application also lacks persistent storage for verdicts and investigation history.
+
+Possible next steps include evaluating retrieval quality on a larger labelled corpus, adding persistent storage, improving entity extraction, and measuring how reliably the fact-checking step finds contradictory evidence.
