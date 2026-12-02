@@ -27,7 +27,7 @@ class SemanticLifecycleTest(unittest.TestCase):
 
         fake_module = types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
         with patch.dict(sys.modules, {"fastembed": fake_module}):
-            app = create_app(ROOT / "examples" / "phase5_sample.jsonl")
+            app = create_app(ROOT / "examples" / "sample_corpus.jsonl")
             backend = app.state.backend
 
             self.assertFalse(backend.semantic.is_loaded)
