@@ -1,4 +1,4 @@
-"""A small, dependency-free TF-IDF lexical retriever for Phase 4 JSONL data."""
+"""A small, dependency-free TF-IDF lexical retriever for email JSONL data."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class SearchResult:
 
 
 class TfidfRetriever:
-    """Index Phase 4 documents in memory and retrieve by TF-IDF cosine score."""
+    """Index email documents in memory and retrieve by TF-IDF cosine score."""
 
     def __init__(self, documents: list[dict[str, object]]) -> None:
         if not documents:
@@ -78,7 +78,7 @@ class TfidfRetriever:
 
 
 def load_documents(corpus_file: Path) -> list[dict[str, object]]:
-    """Load non-empty JSONL records produced by the Phase 4 loader."""
+    """Load non-empty JSONL records produced by the email loader."""
     documents: list[dict[str, object]] = []
     with corpus_file.open(encoding="utf-8") as source:
         for line_number, line in enumerate(source, start=1):
@@ -100,8 +100,8 @@ def format_result(result: SearchResult) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Search Phase 4 JSONL with lexical TF-IDF retrieval.")
-    parser.add_argument("--corpus", type=Path, required=True, help="Phase 4 JSONL corpus file.")
+    parser = argparse.ArgumentParser(description="Search email JSONL with lexical TF-IDF retrieval.")
+    parser.add_argument("--corpus", type=Path, required=True, help="email JSONL corpus file.")
     parser.add_argument("--query", action="append", required=True, help="Search query; repeat for multiple queries.")
     parser.add_argument("--top-k", type=int, default=5, help="Number of results per query (default: 5).")
     args = parser.parse_args()
