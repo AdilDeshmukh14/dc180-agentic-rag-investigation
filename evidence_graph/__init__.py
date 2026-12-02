@@ -1,1 +1,1 @@
-"""Phase 10 traceable evidence-graph construction."""
+"""Evidence graph construction utilities."""
